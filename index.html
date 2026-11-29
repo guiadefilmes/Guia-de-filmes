@@ -319,19 +319,19 @@ const has = (f,k) => (f.palavras||[]).includes(k);
 const QS = [
  {id:'clima', t:'Que tipo de sensação você quer hoje?', o:[
    {l:'Levar uns sustos', s:'terror e tensão', g:{'Terror':4}, k:{'tensão':2,'sobrevivência':1}, why:'sustos'},
-   {l:'Ficar na ponta da cadeira', s:'suspense, perigo, reviravoltas', g:{'Suspense':4,'Ação':2,'Guerra':2,'Ficção Científica':1}, k:{'tensão':2,'perseguição':2,'reviravoltas':2}, why:'tensão'},
-   {l:'Rir e relaxar', s:'comédia leve', g:{'Comédia':4,'Animação':3,'Romance':2}, k:{'humor':3}, why:'humor'},
-   {l:'Me emocionar', s:'drama, histórias reais', g:{'Drama':4,'Romance':2}, k:{'emocionante':3,'inspirado em fatos reais':2}, why:'emoção'},
-   {l:'Ação sem pensar muito', s:'pipoca e ritmo rápido', g:{'Ação':3,'Ficção Científica':2}, k:{'filme pipoca':3,'ritmo rápido':2,'perseguição':1}, why:'ação e ritmo'}]},
+   {l:'Ficar na ponta da cadeira', s:'suspense, perigo, reviravoltas', g:{'Suspense':4,'Guerra':4,'Crime':3,'Mistério':3,'Ação':2,'Ficção Científica':2}, k:{'tensão':2,'perseguição':2,'reviravoltas':2}, why:'tensão'},
+   {l:'Rir e relaxar', s:'comédia leve', g:{'Comédia':4,'Animação':2,'Romance':2}, k:{'humor':2}, why:'humor'},
+   {l:'Me emocionar', s:'drama, histórias reais', g:{'Drama':4,'Guerra':4,'Romance':2}, k:{'emocionante':3,'inspirado em fatos reais':2,'premiado':1}, why:'emoção'},
+   {l:'Ação sem pensar muito', s:'pipoca e ritmo rápido', g:{'Ação':3,'Faroeste':3,'Aventura':3,'Crime':2,'Guerra':2,'Ficção Científica':2}, k:{'filme pipoca':2,'ritmo rápido':2,'perseguição':1}, why:'ação e ritmo'}]},
  {id:'quem', t:'Com quem você vai assistir?', o:[
    {l:'Sozinho(a)', s:'sem restrição'},
    {l:'Com amigos', k:{'filme pipoca':2,'humor':1,'ritmo rápido':1}, why:'bom para ver com amigos'},
    {l:'Em casal', g:{'Romance':3,'Comédia':2}, k:{'para ver a dois':3,'emocionante':1,'humor':1}, why:'bom para ver a dois'},
-   {l:'Com a família ou crianças', s:'só filmes até 12 anos, sem terror', g:{'Animação':4,'Comédia':1}, k:{'humor':1}, max:12, semTerror:true, why:'dá para ver em família'}]},
+   {l:'Com a família ou crianças', s:'só filmes até 12 anos, sem terror', g:{'Animação':3,'Família':3,'Comédia':2,'Aventura':1}, k:{'família':1}, max:12, semTerror:true, why:'dá para ver em família'}]},
  {id:'tempo', t:'Quanto tempo você tem?', o:[
    {l:'Até 1h40', dmax:100, why:'até 1h40'}, {l:'Até 2h', dmax:120, why:'até 2h'}, {l:'Tanto faz', s:'pode ser longo'}]},
  {id:'peso', t:'Pode ser pesado?', o:[
-   {l:'Pode, quanto mais intenso melhor', k:{'tensão':1}},
+   {l:'Pode, quanto mais intenso melhor', k:{'tensão':1}, intenso:true, why:'intenso'},
    {l:'Um pouco, sem exagero', s:'até 14 anos', max:14, why:'sem exagero'},
    {l:'Nada pesado hoje', s:'até 12 anos, sem terror', max:12, semTerror:true, why:'leve'}]},
  {id:'onde', t:'Onde você costuma assistir?', multi:true, opcional:true}
@@ -345,9 +345,10 @@ function qScore(f){
   for(const q of QS){ const o = qz.ans[q.id]; if(!o) continue;
     let hit = 0;
     if(o.g && o.g[f.genero]){ s += o.g[f.genero]; hit = 1; }
-    if(o.k) for(const [k,v] of Object.entries(o.k)) if(has(f,k)){ s += v; hit = 1; }
+    if(o.k){ let kv = 0; for(const [k,v] of Object.entries(o.k)) if(has(f,k)){ kv += v; hit = 1; } s += Math.min(kv, 3); }
     if(o.max!=null){ if(idade(f) > o.max) s -= 12; else hit = hit || (q.id!=='clima'); }
     if(o.semTerror && f.genero==='Terror') s -= 12;
+    if(o.intenso && idade(f) >= 16){ s += 2.5; hit = 1; }
     if(o.dmax){ if((f.duracao||0) > o.dmax) s -= 8; else hit = 1; }
     if(hit && o.why) why.push(o.why);
   }
@@ -385,7 +386,10 @@ function qRender(){
   o.scrollTop = 0;
 }
 function qResult(){
-  const r = FILMS.map(f => [f, ...qScore(f)]).sort((a,b) => b[1]-a[1]).slice(0,3);
+  const all = FILMS.map(f => [f, ...qScore(f)]).sort((a,b) => b[1]-a[1]);
+  const top = all.filter(x => x[1] >= all[0][1] - 1.5);
+  const pick = top[Math.floor(Math.random()*top.length)];
+  const r = [pick, ...all.filter(x => x !== pick)].slice(0,3);
   const [best, bs, bwhy] = r[0];
   gc('quiz-resultado-'+best.id, 'Quiz: '+best.titulo);
   const notes = f => f.notas&&f.notas.imdb!=null ? ` · IMDb ${String(f.notas.imdb).replace('.',',')}` : '';
