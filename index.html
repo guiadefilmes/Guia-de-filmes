@@ -419,7 +419,19 @@ function qResult(){
   const peso = x => pref(x[0]) ? 2 : 1;
   let roll = Math.random() * top.reduce((t,x) => t + peso(x), 0), pick = top[top.length-1];
   for(const x of top){ roll -= peso(x); if(roll < 0){ pick = x; break; } }
-  const r = [pick, ...all.filter(x => x !== pick)].slice(0,3);
+  const fam = a.quem && a.quem.k==='familia';
+  const faixa = {calmo:[0,12], tenso:[14,14], muito:[16,99]}[a.tensao && a.tensao.k];
+  const dist = f => { if(!faixa) return 0; const i = idade(f); return i < faixa[0] ? faixa[0]-i : (i > faixa[1] ? i-faixa[1] : 0); };
+  const chave = x => { const f = x[0];
+    return [ (fam && (idade(f) > 14 || f.genero==='Terror')) ? 1 : 0,
+      top.includes(x) ? 0 : 1,
+      a.estilo && !EST[a.estilo.k].in(f) ? 1 : 0,
+      dist(f),
+      tempoOk(f) ? 0 : 1,
+      platOk(f) ? 0 : 1,
+      -x[1] ]; };
+  const cmp = (x,y) => { const p = chave(x), q = chave(y); for(let i=0;i<p.length;i++) if(p[i]!==q[i]) return p[i]-q[i]; return 0; };
+  const r = [pick, ...all.filter(x => x !== pick).sort(cmp)].slice(0,3);
   const [best, bs, bwhy] = r[0];
   gc('quiz-resultado-'+best.id, 'Quiz: '+best.titulo);
   const notes = f => f.notas&&f.notas.imdb!=null ? ` · IMDb ${String(f.notas.imdb).replace('.',',')}` : '';
